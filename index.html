@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PROMPTER</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+–bg: #0a0a0a;
+–surface: #111111;
+–border: #1e1e1e;
+–accent: #e8ff47;
+–accent2: #ff4747;
+–text: #f0f0f0;
+–muted: #555;
+–prompt-bg: #000;
+}
+
+html, body {
+height: 100%;
+background: var(–bg);
+color: var(–text);
+font-family: ‘Space Mono’, monospace;
+overflow: hidden;
+}
+
+/* ── EDITOR VIEW ── */
+#editor-view {
+display: flex;
+flex-direction: column;
+height: 100vh;
+padding: 0;
+}
+
+.top-bar {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 14px 24px;
+border-bottom: 1px solid var(–border);
+background: var(–surface);
+flex-shrink: 0;
+}
+
+.logo {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 28px;
+letter-spacing: 6px;
+color: var(–accent);
+line-height: 1;
+}
+
+.logo span {
+color: var(–accent2);
+}
+
+.controls-row {
+display: flex;
+gap: 24px;
+align-items: center;
+padding: 14px 24px;
+border-bottom: 1px solid var(–border);
+background: var(–surface);
+flex-shrink: 0;
+flex-wrap: wrap;
+}
+
+.ctrl-group {
+display: flex;
+flex-direction: column;
+gap: 4px;
+}
+
+.ctrl-label {
+font-size: 9px;
+letter-spacing: 3px;
+text-transform: uppercase;
+color: var(–muted);
+}
+
+.ctrl-inner {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+
+input[type=range] {
+-webkit-appearance: none;
+appearance: none;
+width: 110px;
+height: 3px;
+background: var(–border);
+border-radius: 2px;
+outline: none;
+cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+-webkit-appearance: none;
+width: 14px;
+height: 14px;
+border-radius: 50%;
+background: var(–accent);
+cursor: pointer;
+transition: transform 0.15s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover {
+transform: scale(1.3);
+}
+
+.val-display {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 20px;
+color: var(–accent);
+min-width: 36px;
+text-align: right;
+letter-spacing: 1px;
+}
+
+.textarea-wrap {
+flex: 1;
+padding: 20px 24px;
+overflow: hidden;
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+
+.textarea-label {
+font-size: 9px;
+letter-spacing: 3px;
+text-transform: uppercase;
+color: var(–muted);
+}
+
+textarea {
+flex: 1;
+width: 100%;
+background: var(–surface);
+border: 1px solid var(–border);
+border-radius: 4px;
+color: var(–text);
+font-family: ‘Space Mono’, monospace;
+font-size: 14px;
+line-height: 1.7;
+padding: 16px;
+resize: none;
+outline: none;
+transition: border-color 0.2s;
+}
+
+textarea:focus {
+border-color: var(–accent);
+}
+
+textarea::placeholder {
+color: var(–muted);
+font-style: italic;
+}
+
+.btn-launch {
+display: flex;
+align-items: center;
+gap: 10px;
+background: var(–accent);
+color: #000;
+border: none;
+padding: 12px 28px;
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 20px;
+letter-spacing: 4px;
+cursor: pointer;
+border-radius: 3px;
+transition: all 0.15s;
+flex-shrink: 0;
+}
+
+.btn-launch:hover {
+background: #fff;
+transform: scale(1.03);
+}
+
+.btn-launch svg { width: 18px; height: 18px; }
+
+.bottom-bar {
+display: flex;
+justify-content: flex-end;
+padding: 14px 24px;
+border-top: 1px solid var(–border);
+background: var(–surface);
+flex-shrink: 0;
+}
+
+/* ── PROMPTER VIEW ── */
+#prompter-view {
+display: none;
+position: fixed;
+inset: 0;
+background: var(–prompt-bg);
+z-index: 100;
+overflow: hidden;
+cursor: none;
+}
+
+#prompter-view.active { display: flex; flex-direction: column; }
+
+/* Gradient fade top/bottom */
+#prompter-view::before,
+#prompter-view::after {
+content: ‘’;
+position: fixed;
+left: 0; right: 0;
+height: 120px;
+z-index: 10;
+pointer-events: none;
+}
+
+#prompter-view::before {
+top: 0;
+background: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+
+#prompter-view::after {
+bottom: 0;
+background: linear-gradient(to top, #000 0%, transparent 100%);
+}
+
+/* Reading guide line */
+.guide-line {
+position: fixed;
+left: 0; right: 0;
+top: 50%;
+transform: translateY(-50%);
+height: 2px;
+background: rgba(232, 255, 71, 0.15);
+z-index: 9;
+pointer-events: none;
+}
+
+.guide-line::before, .guide-line::after {
+content: ‘’;
+position: absolute;
+top: 50%;
+transform: translateY(-50%);
+width: 8px; height: 8px;
+border-radius: 50%;
+background: var(–accent);
+opacity: 0.4;
+}
+
+.guide-line::before { left: 16px; }
+.guide-line::after { right: 16px; }
+
+#scroll-container {
+flex: 1;
+overflow: hidden;
+position: relative;
+}
+
+#scroll-content {
+padding: 60vh 8vw;
+line-height: 1.5;
+white-space: pre-wrap;
+word-break: break-word;
+font-family: ‘Inter’, sans-serif;
+font-weight: 600;
+color: #fff;
+will-change: transform;
+transform: translateY(0px);
+user-select: none;
+-webkit-user-select: none;
+-webkit-touch-callout: none;
+cursor: default;
+}
+
+#scroll-container {
+cursor: default;
+user-select: none;
+-webkit-user-select: none;
+-webkit-touch-callout: none;
+}
+
+/* HUD overlay – fades on inactivity */
+#hud {
+position: fixed;
+top: 0; left: 0; right: 0;
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 12px 20px;
+background: rgba(0,0,0,0.85);
+backdrop-filter: blur(8px);
+z-index: 20;
+transition: opacity 0.5s, transform 0.5s;
+gap: 12px;
+flex-wrap: wrap;
+}
+
+#hud.hidden {
+opacity: 0;
+transform: translateY(-100%);
+pointer-events: none;
+}
+
+.hud-logo {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 18px;
+letter-spacing: 5px;
+color: var(–accent);
+flex-shrink: 0;
+}
+
+.hud-controls {
+display: flex;
+align-items: center;
+gap: 14px;
+flex-wrap: wrap;
+}
+
+.hud-ctrl {
+display: flex;
+align-items: center;
+gap: 6px;
+}
+
+.hud-ctrl .ctrl-label {
+font-size: 8px;
+letter-spacing: 2px;
+white-space: nowrap;
+}
+
+.hud-ctrl input[type=range] { width: 80px; }
+
+.hud-ctrl .val-display { font-size: 16px; min-width: 28px; }
+
+.hud-btn-group {
+display: flex;
+gap: 8px;
+align-items: center;
+}
+
+.hud-btn {
+background: transparent;
+border: 1px solid var(–border);
+color: var(–text);
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 14px;
+letter-spacing: 2px;
+padding: 6px 14px;
+cursor: pointer;
+border-radius: 3px;
+transition: all 0.15s;
+display: flex;
+align-items: center;
+gap: 6px;
+white-space: nowrap;
+}
+
+.hud-btn:hover { border-color: var(–accent); color: var(–accent); }
+
+.hud-btn.play { background: var(–accent); color: #000; border-color: var(–accent); }
+.hud-btn.play:hover { background: #fff; border-color: #fff; }
+
+.hud-btn.stop { border-color: var(–accent2); color: var(–accent2); }
+
+.hud-btn svg { width: 14px; height: 14px; }
+
+/* status dot */
+.status-dot {
+width: 8px; height: 8px;
+border-radius: 50%;
+background: var(–muted);
+flex-shrink: 0;
+transition: background 0.3s;
+}
+
+.status-dot.running {
+background: var(–accent);
+animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+0%, 100% { opacity: 1; }
+50% { opacity: 0.3; }
+}
+
+/* Touch hint */
+.touch-hint {
+position: fixed;
+bottom: 20px;
+left: 50%;
+transform: translateX(-50%);
+font-size: 10px;
+letter-spacing: 3px;
+text-transform: uppercase;
+color: rgba(255,255,255,0.15);
+z-index: 20;
+pointer-events: none;
+transition: opacity 0.5s;
+white-space: nowrap;
+}
+
+.touch-hint.hidden { opacity: 0; }
+
+/* Landscape optimization */
+@media (orientation: landscape) and (max-height: 600px) {
+#hud { padding: 8px 16px; }
+.hud-logo { font-size: 15px; }
+#prompter-view::before, #prompter-view::after { height: 80px; }
+}
+
+/* Mobile editor adjustments */
+@media (max-width: 600px) {
+.controls-row { gap: 16px; padding: 10px 16px; }
+.textarea-wrap { padding: 12px 16px; }
+.top-bar { padding: 10px 16px; }
+.bottom-bar { padding: 10px 16px; }
+textarea { font-size: 13px; }
+input[type=range] { width: 80px; }
+}
+
+@media (orientation: landscape) and (max-width: 900px) {
+#editor-view {
+flex-direction: row;
+flex-wrap: wrap;
+}
+.top-bar { width: 100%; }
+.controls-row { flex: 0 0 auto; flex-direction: column; width: auto; border-right: 1px solid var(–border); border-bottom: none; padding: 16px; }
+.textarea-wrap { flex: 1; }
+.bottom-bar { width: 100%; }
+}
+</style>
+
+</head>
+<body>
+
+<!-- ═══════════════════════ EDITOR VIEW ═══════════════════════ -->
+
+<div id="editor-view">
+
+  <div class="top-bar">
+    <div class="logo">PROMPT<span>ER</span></div>
+    <div style="font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;">Teleprompter Studio</div>
+  </div>
+
+  <div class="controls-row">
+    <div class="ctrl-group">
+      <div class="ctrl-label">Speed</div>
+      <div class="ctrl-inner">
+        <input type="range" id="speed-slider" min="1" max="20" value="5">
+        <div class="val-display" id="speed-val">5</div>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Font Size</div>
+      <div class="ctrl-inner">
+        <input type="range" id="size-slider" min="20" max="90" value="40">
+        <div class="val-display" id="size-val">40</div>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Mirror</div>
+      <div class="ctrl-inner">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <div class="toggle-wrap" id="mirror-toggle" style="position:relative;width:36px;height:20px;background:var(--border);border-radius:10px;transition:background .2s;">
+            <div id="toggle-knob" style="position:absolute;top:3px;left:3px;width:14px;height:14px;background:var(--muted);border-radius:50%;transition:all .2s;"></div>
+          </div>
+          <span style="font-size:11px;letter-spacing:1px;color:var(--muted)">FLIP H</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="textarea-wrap">
+    <div class="textarea-label">Script — paste your text below</div>
+    <textarea id="script-input" placeholder="Paste your script here...&#10;&#10;The teleprompter will scroll this text at the speed you set.&#10;Tap LAUNCH to enter full-screen prompter mode.&#10;&#10;Tap anywhere on screen to show / hide controls while running."></textarea>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn-launch" id="launch-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      LAUNCH PROMPTER
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PROMPTER VIEW ═══════════════════════ -->
+
+<div id="prompter-view">
+  <div class="guide-line"></div>
+
+  <!-- HUD -->
+
+  <div id="hud">
+    <div class="hud-logo">PROMPTER</div>
+
+```
+<div class="hud-controls">
+
+  <div class="hud-ctrl">
+    <div class="ctrl-label">SPEED</div>
+    <input type="range" id="hud-speed" min="1" max="20" value="5">
+    <div class="val-display" id="hud-speed-val">5</div>
+  </div>
+
+  <div class="hud-ctrl">
+    <div class="ctrl-label">SIZE</div>
+    <input type="range" id="hud-size" min="20" max="90" value="40">
+    <div class="val-display" id="hud-size-val">40</div>
+  </div>
+
+  <div class="hud-btn-group">
+    <div class="status-dot" id="status-dot"></div>
+    <button class="hud-btn play" id="play-btn">
+      <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      PLAY
+    </button>
+    <button class="hud-btn" id="restart-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.87"/></svg>
+      RESET
+    </button>
+    <button class="hud-btn stop" id="exit-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      EXIT
+    </button>
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- Scroll area -->
+
+  <div id="scroll-container">
+    <div id="scroll-content"></div>
+  </div>
+
+  <div class="touch-hint" id="touch-hint">TAP TO SHOW CONTROLS</div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────
+  let speed = 5;
+  let fontSize = 40;
+  let mirrored = false;
+  let isPlaying = false;
+  let scrollY = 0;
+  let rafId = null;
+  let hudTimer = null;
+  let hudVisible = true;
+
+  // ── Elements ───────────────────────────────────────────────────
+  const editorView    = document.getElementById('editor-view');
+  const prompterView  = document.getElementById('prompter-view');
+  const scriptInput   = document.getElementById('script-input');
+  const scrollContent = document.getElementById('scroll-content');
+  const hud           = document.getElementById('hud');
+  const statusDot     = document.getElementById('status-dot');
+  const touchHint     = document.getElementById('touch-hint');
+  const playBtn       = document.getElementById('play-btn');
+
+  // editor sliders
+  const speedSlider   = document.getElementById('speed-slider');
+  const speedVal      = document.getElementById('speed-val');
+  const sizeSlider    = document.getElementById('size-slider');
+  const sizeVal       = document.getElementById('size-val');
+  const mirrorToggle  = document.getElementById('mirror-toggle');
+  const toggleKnob    = document.getElementById('toggle-knob');
+
+  // hud sliders
+  const hudSpeed      = document.getElementById('hud-speed');
+  const hudSpeedVal   = document.getElementById('hud-speed-val');
+  const hudSize       = document.getElementById('hud-size');
+  const hudSizeVal    = document.getElementById('hud-size-val');
+
+  // ── Sync slider helper ─────────────────────────────────────────
+  function syncSpeed(v) {
+    speed = v;
+    speedSlider.value = v;
+    speedVal.textContent = v;
+    hudSpeed.value = v;
+    hudSpeedVal.textContent = v;
+  }
+
+  function syncSize(v) {
+    fontSize = v;
+    sizeSlider.value = v;
+    sizeVal.textContent = v;
+    hudSize.value = v;
+    hudSizeVal.textContent = v;
+    scrollContent.style.fontSize = v + 'px';
+  }
+
+  // ── Editor controls ────────────────────────────────────────────
+  speedSlider.addEventListener('input', () => syncSpeed(+speedSlider.value));
+  sizeSlider.addEventListener('input', () => syncSize(+sizeSlider.value));
+  hudSpeed.addEventListener('input', () => syncSpeed(+hudSpeed.value));
+  hudSize.addEventListener('input', () => syncSize(+hudSize.value));
+
+  mirrorToggle.addEventListener('click', () => {
+    mirrored = !mirrored;
+    mirrorToggle.style.background = mirrored ? 'var(--accent)' : 'var(--border)';
+    toggleKnob.style.left = mirrored ? '19px' : '3px';
+    toggleKnob.style.background = mirrored ? '#000' : 'var(--muted)';
+    scrollContent.style.transform = mirrored ? 'scaleX(-1)' : 'scaleX(1)';
+  });
+
+  // ── Launch ─────────────────────────────────────────────────────
+  document.getElementById('launch-btn').addEventListener('click', () => {
+    const text = scriptInput.value.trim();
+    if (!text) { scriptInput.focus(); scriptInput.placeholder = '⚠ Paste your script first...'; return; }
+
+    scrollContent.textContent = text;
+    scrollContent.style.fontSize = fontSize + 'px';
+    scrollContent.style.transform = mirrored ? 'scaleX(-1)' : 'scaleX(1)';
+
+    scrollY = 0;
+    scrollContent.style.transform = (mirrored ? 'scaleX(-1) ' : '') + 'translateY(0px)';
+
+    editorView.style.display = 'none';
+    prompterView.classList.add('active');
+
+    // try fullscreen
+    if (prompterView.requestFullscreen) prompterView.requestFullscreen().catch(()=>{});
+    else if (prompterView.webkitRequestFullscreen) prompterView.webkitRequestFullscreen();
+
+    showHud();
+  });
+
+  // ── Play / Pause ───────────────────────────────────────────────
+  function setPlayState(playing) {
+    isPlaying = playing;
+    statusDot.classList.toggle('running', isPlaying);
+    playBtn.innerHTML = isPlaying
+      ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> PAUSE'
+      : '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg> PLAY';
+  }
+
+  function startPlay() {
+    if (isPlaying) return;
+    setPlayState(true);
+    lastTs = null;           // ← reset so first frame delta is 0, not garbage
+    rafId = requestAnimationFrame(animate);
+  }
+
+  function pausePlay() {
+    setPlayState(false);
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  function togglePlay() {
+    if (isPlaying) pausePlay();
+    else startPlay();
+  }
+
+  playBtn.addEventListener('click', togglePlay);
+
+  // ── Reset ──────────────────────────────────────────────────────
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    scrollY = 0;
+    applyTransform();
+  });
+
+  // ── Exit ───────────────────────────────────────────────────────
+  document.getElementById('exit-btn').addEventListener('click', exitPrompter);
+
+  function exitPrompter() {
+    pausePlay();
+    prompterView.classList.remove('active');
+    editorView.style.display = 'flex';
+
+    if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+  }
+
+  // ── Animation loop ─────────────────────────────────────────────
+  let lastTs = null;
+
+  function animate(ts) {
+    if (!isPlaying) return;
+
+    if (lastTs === null) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(animate);
+      return;                // skip first frame so delta is never NaN
+    }
+
+    const delta = ts - lastTs;
+    lastTs = ts;
+
+    // px per second = speed * 30
+    scrollY -= (speed * 30) * (delta / 1000);
+
+    const maxScroll = -(scrollContent.scrollHeight - window.innerHeight * 0.5);
+    if (scrollY <= maxScroll) {
+      scrollY = maxScroll;
+      applyTransform();
+      setPlayState(false);
+      lastTs = null;
+      return;
+    }
+
+    applyTransform();
+    rafId = requestAnimationFrame(animate);
+  }
+
+  function applyTransform() {
+    const base = mirrored ? 'scaleX(-1) ' : '';
+    scrollContent.style.transform = base + `translateY(${scrollY}px)`;
+  }
+
+  // ── Drag-to-scroll ─────────────────────────────────────────────
+  // Works with both touch and mouse. Pauses auto-scroll while dragging,
+  // resumes (if was playing) when the finger/pointer lifts.
+  const scrollContainer = document.getElementById('scroll-container');
+
+  let dragActive = false;
+  let dragStartY = 0;
+  let dragStartScrollY = 0;
+  let wasPlayingBeforeDrag = false;
+  let dragMoved = false;     // distinguish a tap from a drag
+
+  function onDragStart(clientY) {
+    dragActive = true;
+    dragMoved = false;
+    dragStartY = clientY;
+    dragStartScrollY = scrollY;
+    wasPlayingBeforeDrag = isPlaying;
+    if (isPlaying) pausePlay();
+  }
+
+  function onDragMove(clientY) {
+    if (!dragActive) return;
+    const dy = clientY - dragStartY;
+    if (Math.abs(dy) > 4) dragMoved = true;
+    const maxScroll = -(scrollContent.scrollHeight - window.innerHeight * 0.5);
+    scrollY = Math.min(0, Math.max(maxScroll, dragStartScrollY + dy));
+    applyTransform();
+  }
+
+  function onDragEnd() {
+    if (!dragActive) return;
+    dragActive = false;
+    if (wasPlayingBeforeDrag) startPlay();
+  }
+
+  // Touch events
+  scrollContainer.addEventListener('touchstart', (e) => {
+    if (e.target.closest('#hud')) return;
+    e.preventDefault();
+    onDragStart(e.touches[0].clientY);
+  }, { passive: false });
+
+  scrollContainer.addEventListener('touchmove', (e) => {
+    if (!dragActive) return;
+    e.preventDefault();      // stop browser pull-to-refresh while dragging
+    onDragMove(e.touches[0].clientY);
+  }, { passive: false });
+
+  scrollContainer.addEventListener('touchend', (e) => {
+    const wasDrag = dragMoved;
+    onDragEnd();
+    // Tap (no drag) = play / pause toggle
+    if (!wasDrag && !e.target.closest('#hud')) {
+      togglePlay();
+      showHud(); // briefly show HUD so user sees the state change
+    }
+  });
+
+  // Mouse events (desktop fallback)
+  scrollContainer.addEventListener('mousedown', (e) => {
+    if (e.target.closest('#hud')) return;
+    onDragStart(e.clientY);
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragActive) return;
+    onDragMove(e.clientY);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragActive) return;
+    const wasDrag = dragMoved;
+    onDragEnd();
+    if (!wasDrag) {
+      togglePlay();
+      showHud();
+    }
+  });
+
+  // ── HUD auto-hide ──────────────────────────────────────────────
+  function showHud() {
+    hudVisible = true;
+    hud.classList.remove('hidden');
+    touchHint.classList.add('hidden');
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(hideHud, 3500);
+  }
+
+  function hideHud() {
+    hudVisible = false;
+    hud.classList.add('hidden');
+    touchHint.classList.remove('hidden');
+    setTimeout(() => touchHint.classList.add('hidden'), 2500);
+  }
+
+  // Click on prompter background (desktop) toggles HUD
+  prompterView.addEventListener('click', (e) => {
+    if (e.target.closest('#hud') || e.target.closest('#scroll-container')) return;
+    if (hudVisible) hideHud(); else showHud();
+  });
+
+  // Pointer move reveals HUD (mouse only, not touch to avoid flicker)
+  prompterView.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') showHud();
+  });
+
+  // ── Keyboard shortcuts ─────────────────────────────────────────
+  document.addEventListener('keydown', (e) => {
+    if (!prompterView.classList.contains('active')) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    if (e.code === 'Escape') exitPrompter();
+    if (e.code === 'ArrowUp') syncSpeed(Math.min(20, speed + 1));
+    if (e.code === 'ArrowDown') syncSpeed(Math.max(1, speed - 1));
+  });
+
+  // ── Fullscreen change ──────────────────────────────────────────
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && prompterView.classList.contains('active')) {
+      // user pressed browser back / ESC; keep prompter open
+    }
+  });
+
+  // ── Init defaults ──────────────────────────────────────────────
+  syncSpeed(5);
+  syncSize(40);
+</script>
+
+</body>
+</html>
